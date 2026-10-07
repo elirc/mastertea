@@ -30,7 +30,9 @@ Your job: add the *authorization* step between 3 and 4 (which guard, what resour
 | 4 | Field row insert ([schema L192](../../../packages/db-main-prisma/prisma/postgres/schema.prisma#L192)) | meta row | persistence | metadata commit | meta/physical drift if step 3 fails |
 | 5 | ops broadcast | field-create op | realtime | publish | clients rebuild schema |
 
-Fill: what makes steps 3 and 4 atomic (or not)? What does `statement_cache_size=1` ([Makefile L47](../../../Makefile#L47)) prevent here?
+Fill: what makes steps 3 and 4 atomic (or not)? What does `statement_cache_size=1` ([Makefile L46](../../../Makefile#L46)) prevent here?
+
+Hint (2026-10-06): step 3 runs through `DataPrismaService` ([field.service.ts L466](../../../apps/nestjs-backend/src/features/field/field.service.ts#L466)) and step 4 through the meta `PrismaService`. Find the condition under which they share one transaction ([db-data-prisma prisma.service.ts L78-L84](../../../packages/db-data-prisma/src/prisma.service.ts#L78-L84)). Answer key: [03/02, "Where the split brain can actually split"](../03-architecture-and-patterns/02-data-model-and-persistence.md).
 
 ---
 

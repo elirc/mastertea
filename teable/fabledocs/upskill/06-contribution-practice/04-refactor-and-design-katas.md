@@ -42,7 +42,7 @@ Self-grade — Solid: typed accessor + one reader. Strong: property test with ma
 ## K6 — Design a zero-downtime migration
 Task: design (don't necessarily build) renaming a system column on physical tables, or adding a NOT NULL column to a large meta table. Produce the expand→backfill→enforce→contract plan.
 Rationale: [03/02](../03-architecture-and-patterns/02-data-model-and-persistence.md); precedent in the outbox migrations.
-Self-grade — Strong: reversible at each step; you addressed *who migrates physical tables* (not just Prisma models) and how you'd verify on both Postgres and SQLite.
+Self-grade — Strong: reversible at each step; you addressed *who migrates physical tables* (not just Prisma models) and how you'd verify it when the meta and data databases are separate (`PRISMA_DATA_DATABASE_URL`).
 
 ---
 

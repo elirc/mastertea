@@ -166,12 +166,12 @@ Drill: count the field-dto subclasses; pick one and find its options schema.
 ---
 
 ## Pattern 15: Dialect provider (abstract the SQL backend)
-Problem: support Postgres and SQLite from one codebase.
+Problem: support more than one SQL backend (historically Postgres and SQLite) from one codebase.
 General shape: an interface of query builders with per-dialect implementations.
-Real example: [db-provider/db.provider.interface.ts](../../../apps/nestjs-backend/src/db-provider/db.provider.interface.ts) + [postgres.provider.ts](../../../apps/nestjs-backend/src/db-provider/postgres.provider.ts); dual Prisma schemas from [template.prisma](../../../packages/db-main-prisma/prisma/template.prisma).
+Real example: [db-provider/db.provider.interface.ts](../../../apps/nestjs-backend/src/db-provider/db.provider.interface.ts) + [postgres.provider.ts](../../../apps/nestjs-backend/src/db-provider/postgres.provider.ts); the meta schema is still templated from [template.prisma](../../../packages/db-main-prisma/prisma/template.prisma). *Status 2026-10-06: only the Postgres implementation remains, and [db.provider.ts](../../../apps/nestjs-backend/src/db-provider/db.provider.ts) rejects other drivers.*
 Failure modes: lowest-common-denominator SQL; doubled migration testing; dialect-specific bugs slipping through one path.
-Interview angle: "cost of multi-database support."
-Drill: find one place the two dialects diverge.
+Interview angle: "cost of multi-database support." This repo also gives you the rarer story of a team removing a dialect.
+Drill: the interface outlived its second implementation. Argue whether to keep the abstraction (testability, a future dialect) or inline it (less indirection). Name what you would measure before deciding.
 
 ---
 

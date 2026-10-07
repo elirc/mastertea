@@ -7,9 +7,23 @@ Teable stores **metadata** in a fixed Prisma schema and **user data** in Postgre
 - Meta: `Space → Base → TableMeta → Field/View` ([schema.prisma L45, L112, L134, L192, L332](../../../packages/db-main-prisma/prisma/postgres/schema.prisma#L45)). `TableMeta.dbTableName` names the physical table; `Field.dbFieldName` names its column; `Field.dbFieldType` its SQL type.
 - Data: physical tables with system columns `__id`, `__version`, `__last_modified_time`, `__last_modified_by` (see the select in [batch.service.ts L231](../../../apps/nestjs-backend/src/features/calculation/batch.service.ts#L231)) and per-view row-order columns named `{ROW_ORDER_FIELD_PREFIX}_{viewId}` ([record.service.ts L772](../../../apps/nestjs-backend/src/features/record/record.service.ts#L770-L775)).
 
-Why real columns instead of a JSONB blob or EAV (entity-attribute-value)? Real columns get real indexes, real types, and real SQL for filtering/sorting/aggregation — the product *is* a database UI, so query performance is the product. Cost: **runtime DDL**. Creating a field is `ALTER TABLE` ([db-provider/create-database-column-query](../../../apps/nestjs-backend/src/db-provider)); converting a field type may rewrite a column. Runtime DDL is why the Makefile pins `statement_cache_size=1` ([Makefile L46-L47](../../../Makefile#L46-L47)) — cached prepared statements break when column types change under them. This choice-and-scar pair is a top-tier interview story.
+Why real columns instead of a JSONB blob or EAV (entity-attribute-value)? Real columns get real indexes, real types, and real SQL for filtering/sorting/aggregation — the product *is* a database UI, so query performance is the product. Cost: **runtime DDL**. Creating a field is `ALTER TABLE` ([db-provider/create-database-column-query](../../../apps/nestjs-backend/src/db-provider)); converting a field type may rewrite a column. Runtime DDL is why the Makefile pins `statement_cache_size=1` ([Makefile L45-L46](../../../Makefile#L45-L46)) — cached prepared statements break when column types change under them. This choice-and-scar pair is a top-tier interview story.
 
 **Alternatives to be able to argue**: JSONB (schema-free, GIN indexes, weaker typing, harder aggregation), EAV (no DDL, terrible joins), one-table-per-tenant vs shared. Airtable-likes almost all choose dynamic DDL for the same reason Teable did.
+
+### Where the split brain can actually split (verified 2026-10-06)
+
+The two halves are written through **two different Prisma clients**:
+- `PrismaService` ([db-main-prisma/src/prisma.service.ts](../../../packages/db-main-prisma/src/prisma.service.ts)) writes the meta rows.
+- `DataPrismaService` ([db-data-prisma/src/prisma.service.ts](../../../packages/db-data-prisma/src/prisma.service.ts)) runs the physical DDL/DML. Its URL comes from `PRISMA_DATA_DATABASE_URL`, falling back to the meta URL ([database-url.ts](../../../packages/db-data-prisma/src/database-url.ts)).
+
+Creating a field is two steps. First, `alterTableAddField` runs each `ALTER TABLE` via `this.dataPrismaService.txClient().$executeRawUnsafe(query)` ([field.service.ts L428-L466](../../../apps/nestjs-backend/src/features/field/field.service.ts#L428-L466)). Then it saves the field meta (`// 1. alter table …` then `// 2. save field meta in db`, [L1199-L1203](../../../apps/nestjs-backend/src/features/field/field.service.ts#L1199-L1203)).
+
+Whether those two steps are atomic depends on deployment config:
+- **Shared database** (`isSharedMetaDataDatabase()` is true): `DataPrismaService.$tx`/`txClient()` join the meta transaction through `getMetaTxClient()` ([L78-L84, L100-L103, L137-L140](../../../packages/db-data-prisma/src/prisma.service.ts#L78-L143)). Postgres DDL is transactional, so the `ALTER TABLE` and the `Field` row commit or roll back together.
+- **Separate data database**: the meta tx is *not* joined. The DDL runs in its own data transaction, or autocommits if none is open. If the meta write then fails, you get a physical column with no `Field` row, or the reverse on other paths. No two-phase commit or compensation exists in this path. *Investigate* whether integrity tooling ([features/integrity](../../../apps/nestjs-backend/src/features/integrity)) repairs such orphans.
+
+This is the most interview-worthy consequence of the two-schema design: **one logical change, two transactional resources**, made atomic only by a deployment choice.
 
 ## Transactions: `$tx` with CLS-scoped joining
 
@@ -18,7 +32,7 @@ Why real columns instead of a JSONB blob or EAV (entity-attribute-value)? Real c
 This is the *ambient unit-of-work* pattern: services compose without passing a `tx` parameter, and nested `$tx` calls don't create nested transactions. Failure modes to name:
 - Work scheduled outside the CLS chain (timers, queue handlers) silently runs **outside** the transaction — no error, just non-atomicity.
 - Long transactions: everything inside `fn` holds row locks; the computed orchestration inside the update tx ([record-update.service.ts L86-L147](../../../apps/nestjs-backend/src/features/record/record-modify/record-update.service.ts#L86-L147)) is bounded precisely because heavy recalculation is exported to the outbox.
-- `afterTxCb` ([L97-L99, L145](../../../packages/db-main-prisma/src/prisma.service.ts#L97-L99)) fires post-commit — used by ShareDB broadcast ([share-db.service.ts L80](../../../apps/nestjs-backend/src/share-db/share-db.service.ts#L80-L100)). Post-commit hooks are at-most-once: crash between commit and callback loses the effect. Durable effects go in the outbox instead; ephemeral ones (broadcast, cache clear) may use the hook. **That effect-placement decision is the whole lesson of this file.**
+- `afterTxCb` ([L97-L99, L145](../../../packages/db-main-prisma/src/prisma.service.ts#L97-L99)) fires post-commit. ShareDB uses it to broadcast ops **and** to emit domain events (`this.eventEmitterService.ops2Event(ops)`, [share-db.service.ts L80-L100](../../../apps/nestjs-backend/src/share-db/share-db.service.ts#L80-L100)). The callback is async, but `$tx` calls it without `await` (`this.afterTxCb?.();`, [prisma.service.ts L145](../../../packages/db-main-prisma/src/prisma.service.ts#L145)), so it is fire-and-forget: the HTTP response can return before broadcast/events finish, and a rejection is not seen by the caller. Post-commit hooks are at-most-once: crash between commit and callback loses the effect. Durable effects go in the outbox instead; ephemeral ones (broadcast, cache clear) may use the hook. **That effect-placement decision is the whole lesson of this file.**
 
 ## Optimistic concurrency on records
 
@@ -31,7 +45,7 @@ Nearly every meta model carries `deletedTime` (e.g. Field [L221](../../../packag
 ## Migrations: how to change the schema safely here
 
 1. Edit [template.prisma](../../../packages/db-main-prisma/prisma/template.prisma), then `make gen-prisma-schema` — never edit generated schemas directly.
-2. `make db-migration` creates per-provider migrations; both Postgres **and** SQLite must work (CI matrix in [integration-tests.yml](../../../.github/workflows/integration-tests.yml)).
+2. `make db-migration` prompts for a name and runs `postgres-db-migration` (`prisma migrate dev` against a `shadow` schema, [Makefile L229-L237](../../../Makefile#L229-L237)). *Status 2026-10-06: SQLite is no longer generated or tested. The CI matrix in [integration-tests.yml](../../../.github/workflows/integration-tests.yml) is Postgres-only, split into v1 and v2 runtime modes.* Data-DB tables (outbox, trash, record history) have their own migrations in [db-data-prisma/prisma/migrations](../../../packages/db-data-prisma/prisma/migrations).
 3. Expand-then-contract for anything touching live data: add nullable column → backfill → enforce → drop old. Real precedent to copy: the outbox evolution migrations ([20260104190000_add_outbox_seed_table_id](../../../packages/db-main-prisma/prisma/postgres/migrations), then [20260129203000_add_outbox_pending_unique_index](../../../packages/db-main-prisma/prisma/postgres/migrations), then [20260305000000_add_trace_data_and_nullable_steps_edges](../../../packages/db-main-prisma/prisma/postgres/migrations)) — three incremental, backward-compatible steps instead of one big rewrite.
 4. Remember the second schema: *physical* tables aren't covered by Prisma migrations at all. Changes to system columns (`__version` etc.) need hand-rolled migration logic — ask "who migrates existing physical tables?" before touching them (*investigate*: find precedent before assuming).
 

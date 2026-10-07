@@ -40,7 +40,7 @@ Why each section earns its place here: **Risks & blast radius** matters because 
 
 - Small and single-purpose. A PR touching schema + API + UI + tests for one feature is fine; one touching five unrelated things is not.
 - Public contract changes ([packages/openapi](../../../packages/openapi/src)) are called out explicitly and are additive.
-- Schema changes include the migration and mention SQLite parity.
+- Schema changes include the migration and say which client they touch: meta (`db-main-prisma`, via the template) or data (`db-data-prisma`).
 - No drive-by refactors mixed with a fix — separate PRs.
 - Screenshots/GIFs for UI changes.
 
@@ -73,7 +73,7 @@ Data model, API/contract changes, layer placement, patterns reused
 
 ## Migration plan
 Expand → migrate → contract. Reversible at each step.
-Postgres AND SQLite. Who migrates physical tables (if applicable)?
+Meta DB and/or data DB (they may be separate databases). Who migrates physical tables (if applicable)?
 
 ## Test plan
 Unit / e2e / parity / benchmark. Negative tests for security.

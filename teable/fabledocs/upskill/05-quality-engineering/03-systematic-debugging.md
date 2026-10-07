@@ -64,7 +64,7 @@ Narrowing path:
 1. Time the `ALTER TABLE` alone ([db-provider/create-database-column-query](../../../apps/nestjs-backend/src/db-provider)).
 2. Check lock waits (`pg_locks`, blocked queries).
 3. If the ALTER rewrites the table (certain type changes) → that's the cost; a plain nullable add should be fast.
-Useful probes: `EXPLAIN`, `pg_stat_activity`, the `statement_cache_size=1` note ([Makefile L47](../../../Makefile#L47)).
+Useful probes: `EXPLAIN`, `pg_stat_activity`, the `statement_cache_size=1` note ([Makefile L46](../../../Makefile#L46)).
 Likely root cause: table-rewriting DDL, or lock contention with concurrent writes.
 Regression/verification: the benchmark workflow ([v2-benchmark-tests.yml](../../../.github/workflows/v2-benchmark-tests.yml)).
 Senior lesson: runtime DDL is a scaling boundary; measure the ALTER before blaming the app.

@@ -11,7 +11,8 @@ teable/
 │   ├── core/               # shared domain logic: field models, op builders, permissions matrix
 │   ├── openapi/            # Zod schemas + route contracts — THE api contract
 │   ├── sdk/                # React SDK: hooks, context, realtime models, canvas grid
-│   ├── db-main-prisma/     # Prisma schemas (postgres + sqlite) + migrations + seed
+│   ├── db-main-prisma/     # META Prisma schema (postgres; sqlite/ holds 1 legacy migration) + migrations + seed
+│   ├── db-data-prisma/     # DATA Prisma client: outbox, trash, record history; runs physical-table DDL/DML
 │   ├── common-i18n/ i18n-keys/ icons/ ui-lib/ formula/  # support packages
 │   └── v2/                 # ★ second-generation core: hexagonal CQRS rewrite
 │       ├── core/           #   domain + commands/queries + ports (no IO)
@@ -34,7 +35,7 @@ Workspaces are declared in [package.json](../../../package.json) (`apps/*`, `pac
 | Calculation | [features/calculation](../../../apps/nestjs-backend/src/features/calculation), [features/record/computed](../../../apps/nestjs-backend/src/features/record/computed) | dependency graph, computed/link/lookup recalculation | permissions |
 | Realtime | [src/share-db](../../../apps/nestjs-backend/src/share-db) | OT ops, subscriptions, presence, broadcast | writing business data outside ops |
 | Persistence (meta) | [packages/db-main-prisma](../../../packages/db-main-prisma) | Prisma models: Space/Base/TableMeta/Field/View/Ops/… | record cell data |
-| Persistence (data) | dynamic physical tables, built via [src/db-provider](../../../apps/nestjs-backend/src/db-provider) | actual record rows, one physical table per Teable table | — |
+| Persistence (data) | dynamic physical tables, built via [src/db-provider](../../../apps/nestjs-backend/src/db-provider) and executed through `DataPrismaService` ([packages/db-data-prisma](../../../packages/db-data-prisma/src/prisma.service.ts)) | actual record rows, one physical table per Teable table; outbox/trash/record-history tables | — |
 | v2 core | [packages/v2/core/src](../../../packages/v2/core/src) | domain aggregates, command/query handlers, ports | direct DB access (adapters only) |
 | Background | BullMQ queues (see `BullModule` in [app.module.ts](../../../apps/nestjs-backend/src/app.module.ts#L2)), v2 outbox worker ([ComputedUpdatePollingService.ts](../../../packages/v2/adapter-table-repository-postgres/src/record/computed/worker/ComputedUpdatePollingService.ts#L75-L117)) | retries, crops, computed drain | request-scoped state |
 

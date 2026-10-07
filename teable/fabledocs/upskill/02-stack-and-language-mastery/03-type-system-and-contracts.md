@@ -44,7 +44,7 @@ Also study [typecast.validate.ts convertUser L52-L76](../../../apps/nestjs-backe
 ## Sharp edges in this repo
 
 - Prisma returns `string | null` for JSON-string columns; every consumer must parse + validate. Boundary discipline varies by feature (*investigate* per feature before trusting).
-- Two Prisma schemas (postgres/sqlite) generated from one template — type parity is maintained by generation ([template.prisma](../../../packages/db-main-prisma/prisma/template.prisma)), not by hand. Edit the template or drift begins.
+- The meta Prisma schema is generated from a mustache template ([template.prisma](../../../packages/db-main-prisma/prisma/template.prisma), `provider = "{{PRISMA_PROVIDER}}"`). Today only the postgres output is generated, but the rule holds: edit the template, or the generated schema drifts. The data client ([db-data-prisma](../../../packages/db-data-prisma/prisma/schema.prisma)) has its own hand-written schema, so two Prisma client types exist and they do *not* share one transaction type at runtime.
 - `satisfies` appears sparsely (repo predates broad adoption); know it anyway: it validates against a type *without widening* — ideal for config maps.
 
 ## Drills

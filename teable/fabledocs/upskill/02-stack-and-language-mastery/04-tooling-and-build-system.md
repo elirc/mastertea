@@ -24,16 +24,21 @@ pnpm g:build-changed             # only packages changed vs origin/main — CI t
 
 ## The dual-database Prisma setup
 
-One template ([template.prisma](../../../packages/db-main-prisma/prisma/template.prisma)) generates per-provider schemas (postgres, sqlite) via `make gen-prisma-schema` ([Makefile L210-L215](../../../Makefile#L210-L215)); `make switch-db-mode` flips the local environment. Migrations live per provider ([prisma/postgres/migrations](../../../packages/db-main-prisma/prisma/postgres/migrations)).
+*Status 2026-10-06: this section used to describe a postgres+sqlite pair. In the pinned snapshot SQLite support is gone. `make gen-prisma-schema` only runs `gen-postgres-prisma-schema` ([Makefile L210-L215](../../../Makefile#L210-L215)), `prisma/sqlite/migrations` holds one legacy migration, the CI matrix is Postgres-only, and [db.provider.ts](../../../apps/nestjs-backend/src/db-provider/db.provider.ts) throws `Unsupported database driver` for anything but `pg`.*
 
-Transferable: supporting two SQL dialects forces a query abstraction layer — that's [apps/nestjs-backend/src/db-provider](../../../apps/nestjs-backend/src/db-provider) (dialect-specific SQL building). When an interviewer asks "what does multi-database support cost?", the honest answer is: a whole indirection layer, doubled migration testing (see the CI matrix in [integration-tests.yml](../../../.github/workflows/integration-tests.yml)), and lowest-common-denominator SQL in hot paths.
+The "dual" setup today means two Prisma clients for **two roles**, not two dialects:
+- **Meta**: [db-main-prisma](../../../packages/db-main-prisma) is generated from [template.prisma](../../../packages/db-main-prisma/prisma/template.prisma). Its migrations are in [prisma/postgres/migrations](../../../packages/db-main-prisma/prisma/postgres/migrations).
+- **Data**: [db-data-prisma](../../../packages/db-data-prisma/prisma/schema.prisma) reads `PRISMA_DATA_DATABASE_URL` and has its own migrations. It holds the outbox, trash and record-history tables, and its client runs the physical-table SQL.
+- `make postgres.mode` runs `prisma-migrate deploy` for both packages.
+
+Transferable: the query-builder layer in [apps/nestjs-backend/src/db-provider](../../../apps/nestjs-backend/src/db-provider) still has the interface/implementation shape of a dialect abstraction ([db.provider.interface.ts](../../../apps/nestjs-backend/src/db-provider/db.provider.interface.ts) → [postgres.provider.ts](../../../apps/nestjs-backend/src/db-provider/postgres.provider.ts)), but only one implementation is left. When an interviewer asks "what does multi-database support cost?", this repo gives you the honest answer: a whole indirection layer, doubled migration testing, and lowest-common-denominator SQL. It also shows a team deciding to stop paying that cost.
 
 ## Quality gates in order of cheapness
 
 1. lint-staged + husky on commit ([lint-staged.config.js](../../../lint-staged.config.js)); commitlint for message format.
 2. `g:typecheck` — cheapest full-repo correctness signal.
 3. Unit tests (Vitest, colocated `*.spec.ts`).
-4. Backend e2e (`test-e2e`, DB-seeded, sharded in CI with `VITEST_SHARD` — [apps/nestjs-backend/package.json L44-L47](../../../apps/nestjs-backend/package.json#L40-L47)).
+4. Backend e2e (`test-e2e`, DB-seeded, sharded in CI with `VITEST_SHARD` — [apps/nestjs-backend/package.json L47-L49](../../../apps/nestjs-backend/package.json#L47-L49)).
 5. v2 benchmark workflow ([v2-benchmark-tests.yml](../../../.github/workflows/v2-benchmark-tests.yml)) — performance as a test tier.
 
 Run them in this order locally; it's the same triage an experienced engineer does before pushing.
@@ -50,4 +55,4 @@ Self-grade — Basic: commands located. Solid: correct break-order reasoning. St
 
 - "Monorepo tradeoffs?" → atomic cross-package changes + single toolchain vs install weight + CI fan-out control (`build-changed`, path-filtered workflows like [unit-tests.yml](../../../.github/workflows/unit-tests.yml)).
 - "How do you keep bundles small?" → size-limit budgets in CI, bundle analyzer, `build-fast` for iteration.
-- "How would you support SQLite and Postgres?" → schema templating + dialect provider layer + doubled test matrix, with costs.
+- "How would you support SQLite and Postgres?" → schema templating + dialect provider layer + doubled test matrix, with costs. Then add the twist that makes the answer senior: this repo dropped SQLite, and the leftover single-implementation provider layer shows what that decision looks like in code.

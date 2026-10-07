@@ -12,7 +12,7 @@ Target: **mid-level fullstack JS interviews.** At least 60% of questions here ar
 | [06-behavioral-star-stories.md](06-behavioral-star-stories.md) | 10 STAR worksheets sourced from this repo |
 | [07-two-week-cram-plan.md](07-two-week-cram-plan.md) | Day-by-day plan with day-7 and day-14 checkpoints |
 
-**~50 question cards total across 01–03 and the design/debug rounds.**
+**51 prompts in all: 39 cards in 01–03, 5 design variations in 04, and 7 timed rounds in 05 (3 debugging, 4 review).** (Counted 2026-10-06.)
 
 ## How mid-level fullstack loops are structured
 

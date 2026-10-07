@@ -20,7 +20,7 @@ The e2e suite is the product's behavioral spec. When unsure how a feature *shoul
 
 ## The real test infrastructure (use it, don't reinvent)
 
-- `initApp()` boots a real Nest app for e2e ([test/utils/init-app.ts L81](../../../apps/nestjs-backend/test/utils/init-app.ts#L81)); the DB is seeded first by the `pre-test-e2e` script ([apps/nestjs-backend/package.json L44](../../../apps/nestjs-backend/package.json#L40-L47)).
+- `initApp()` boots a real Nest app for e2e ([test/utils/init-app.ts L81](../../../apps/nestjs-backend/test/utils/init-app.ts#L81)); the DB is seeded first by the `pre-test-e2e` script ([apps/nestjs-backend/package.json L47](../../../apps/nestjs-backend/package.json#L47)).
 - API helpers: `createTable`, `createRecords`, `updateRecordByApi`, `createField`, `convertField`, `getRecords`, `runWithTestUser` ([init-app.ts](../../../apps/nestjs-backend/test/utils/init-app.ts)) — call the real endpoints, so your test exercises validation + authz for free.
 - `globalThis.testConfig` supplies `baseId`, `userId`, etc. ([record.e2e-spec.ts L33-L34](../../../apps/nestjs-backend/test/record.e2e-spec.ts#L33-L34)).
 - Mocks/builders: [field-mock.ts](../../../apps/nestjs-backend/test/utils/field-mock.ts), [record-mock.ts](../../../apps/nestjs-backend/test/utils/record-mock.ts), [data.generator.ts](../../../apps/nestjs-backend/test/utils/data.generator.ts).

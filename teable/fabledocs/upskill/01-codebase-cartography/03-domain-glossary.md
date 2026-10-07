@@ -29,7 +29,7 @@ Product and code nouns, each with a home in the code. Interview note: being able
 ## Confusing pairs
 
 - **Table vs TableMeta vs physical table**: `TableMeta` is the Prisma model (metadata). "The table" users see is rows in a *dynamically created* Postgres table whose name is stored in `dbTableName`. Grep tip: record queries are built with knex in [features/record](../../../apps/nestjs-backend/src/features/record), not Prisma.
-- **Field vs column**: Field is the domain object; `dbFieldName` is the physical column it maps to. Field conversion may require DDL (`ALTER TABLE`), which is why the Makefile pins `statement_cache_size=1` ([Makefile L46-L47](../../../Makefile#L46-L47)).
+- **Field vs column**: Field is the domain object; `dbFieldName` is the physical column it maps to. Field conversion may require DDL (`ALTER TABLE`), which is why the Makefile pins `statement_cache_size=1` ([Makefile L45-L46](../../../Makefile#L45-L46)).
 - **openapi (package) vs OpenAPI (spec)**: [packages/openapi](../../../packages/openapi/src) is Zod-first route contracts *from which* an OpenAPI spec is generated — not a hand-written spec.
 - **v2 (packages/v2) vs V2 record service**: `RecordOpenApiV2Service` in the backend is the *bridge* that calls into `packages/v2` when the canary says so.
 - **Op vs Operation (undo-redo)**: ShareDB ops are OT deltas; undo-redo "operations" ([undo-redo/operations](../../../apps/nestjs-backend/src/features/undo-redo/operations)) are higher-level reversible actions built on top.

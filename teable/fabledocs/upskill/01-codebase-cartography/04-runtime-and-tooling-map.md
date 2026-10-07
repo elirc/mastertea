@@ -14,12 +14,12 @@
 | Backend | NestJS CLI + webpack (or SWC): `pnpm dev` / `dev:swc` in [apps/nestjs-backend/package.json](../../../apps/nestjs-backend/package.json#L36-L37) | `pnpm dev` in the backend starts backend **and** frontend (__inferred__, [CONTRIBUTING.md](../../../CONTRIBUTING.md#L36-L44)) |
 | Frontend | Next.js (pages router) | `build-fast` variant disables Sentry/sourcemaps/typecheck ([apps/nextjs-app/package.json](../../../apps/nextjs-app/package.json)) |
 | v2 packages | tsdown (see [packages/v2/tsdown-config](../../../packages/v2/tsdown-config)) | library builds |
-| Prisma | two schemas: [postgres](../../../packages/db-main-prisma/prisma/postgres/schema.prisma) and sqlite, generated from [template.prisma](../../../packages/db-main-prisma/prisma/template.prisma) via `make gen-prisma-schema` | **edit the template, not the generated schemas** |
+| Prisma | two clients: meta [postgres schema](../../../packages/db-main-prisma/prisma/postgres/schema.prisma), generated from [template.prisma](../../../packages/db-main-prisma/prisma/template.prisma) via `make gen-prisma-schema` (which now generates **only** postgres, [Makefile L210-L215](../../../Makefile#L210-L215)), plus the data client [db-data-prisma/prisma/schema.prisma](../../../packages/db-data-prisma/prisma/schema.prisma) (`PRISMA_DATA_DATABASE_URL`). `make postgres.mode` deploys migrations for both | **edit the template, not the generated meta schema** |
 
 ## Test and lint
 
-- **Vitest** everywhere; backend e2e uses a separate config (`vitest-e2e.config.ts`) and seeds the DB first (`pre-test-e2e` script, [apps/nestjs-backend/package.json](../../../apps/nestjs-backend/package.json#L44-L46)).
-- CI: [unit-tests.yml](../../../.github/workflows/unit-tests.yml) (Node 22.18.0, builds packages, runs unit tests excluding backend), [integration-tests.yml](../../../.github/workflows/integration-tests.yml) (matrix over database types and shards, Coveralls), [v2-core-tests.yml](../../../.github/workflows/v2-core-tests.yml) and [v2-benchmark-tests.yml](../../../.github/workflows/v2-benchmark-tests.yml) for the rewrite.
+- **Vitest** everywhere; backend e2e uses a separate config (`vitest-e2e.config.ts`) and seeds the DB first (`pre-test-e2e` script, [apps/nestjs-backend/package.json](../../../apps/nestjs-backend/package.json#L47-L48)).
+- CI: [unit-tests.yml](../../../.github/workflows/unit-tests.yml) (Node 22.18.0, builds packages, runs unit tests excluding backend), [integration-tests.yml](../../../.github/workflows/integration-tests.yml) (Postgres only: 4 shards × 2 runtime modes, `v1` and `v2` with `FORCE_V2_ALL=true`, plus Coveralls), [v2-core-tests.yml](../../../.github/workflows/v2-core-tests.yml) and [v2-benchmark-tests.yml](../../../.github/workflows/v2-benchmark-tests.yml) for the rewrite.
 - ESLint config centralized in [packages/eslint-config-bases](../../../packages/eslint-config-bases); commit style enforced by [commitlint.config.js](../../../commitlint.config.js) + husky + lint-staged.
 
 ## Runtime boundaries
@@ -37,7 +37,7 @@
 ## Environment variables (high level, no secrets)
 
 - Frontend env template at `apps/nextjs-app/.env.development` (copy to `.env.development.local`, __inferred__ from [CONTRIBUTING.md](../../../CONTRIBUTING.md#L28-L33)).
-- Database URL example in [Makefile L47](../../../Makefile#L47) — note `statement_cache_size=1` to survive `ALTER COLUMN` type changes under prepared statements: runtime DDL is a first-class behavior in this product.
+- Database URL example in [Makefile L46](../../../Makefile#L46) — note `statement_cache_size=1` to survive `ALTER COLUMN` type changes under prepared statements: runtime DDL is a first-class behavior in this product.
 - `SOCKET_PORT=3001` in development only ([CONTRIBUTING.md L61](../../../CONTRIBUTING.md#L61)).
 - Storage provider selection (local/minio/s3/aliyun) via config consumed in [storage.ts](../../../apps/nestjs-backend/src/features/attachments/plugins/storage.ts#L29-L41); cache provider (memory vs redis) drives ShareDB pub/sub choice ([share-db.service.ts L65-L74](../../../apps/nestjs-backend/src/share-db/share-db.service.ts#L65-L74)).
 

@@ -7,10 +7,21 @@ A **side effect** is anything that outlives the request: a DB row in another tab
 | Strategy | When | Example | Guarantee |
 | --- | --- | --- | --- |
 | Inside the transaction | effect *is* the data | writing ops + physical rows | atomic with the write |
-| Post-commit hook (`afterTxCb`) | ephemeral, loss-tolerant | ShareDB broadcast, cache-key clear ([share-db.service.ts L80-L100](../../../apps/nestjs-backend/src/share-db/share-db.service.ts#L80-L100)) | at-most-once |
+| Post-commit hook (`afterTxCb`) | meant for ephemeral, loss-tolerant effects | ShareDB broadcast, **domain-event fan-out** (`ops2Event`), cache-key clear ([share-db.service.ts L80-L100](../../../apps/nestjs-backend/src/share-db/share-db.service.ts#L80-L100)) | at-most-once, fire-and-forget |
 | Transactional outbox | durable, must-happen | computed-field recalculation ([schema L231-L266](../../../packages/db-main-prisma/prisma/postgres/schema.prisma#L231-L266)) | at-least-once |
 
 The senior skill is choosing the right row. Broadcast in the outbox would be over-engineered (a missed pixel-update self-heals on refetch); recalculation via a post-commit hook would be a bug (a crashed recalculation would leave stale computed values forever). **They chose differently for each — on purpose.**
+
+### The missing outbox: durable effects riding the at-most-once row (verified 2026-10-06)
+
+Not every effect on the post-commit row is loss-tolerant:
+- **Hook is fire-and-forget.** `afterTxCb` runs after commit and is not awaited (`this.afterTxCb?.();`, [prisma.service.ts L145](../../../packages/db-main-prisma/src/prisma.service.ts#L145)). It calls `this.eventEmitterService.ops2Event(ops)` ([share-db.service.ts L92](../../../apps/nestjs-backend/src/share-db/share-db.service.ts#L92)), which turns raw ops into in-process NestJS events.
+- **Record history hangs off it.** `RecordHistoryListener` writes `RecordHistory` rows on `@OnEvent(Events.TABLE_RECORD_UPDATE, { async: true })` ([record-history.listener.ts L31-L32](../../../apps/nestjs-backend/src/event-emitter/listeners/record-history.listener.ts#L31-L32)). That is an audit trail, but it inherits at-most-once delivery. If the process dies between commit and listener completion, the cell change persists and its history row never exists.
+- **Undo capture is the same.** `emitAsync(Events.OPERATION_RECORDS_UPDATE, …)` in [record-update.service.ts L161](../../../apps/nestjs-backend/src/features/record/record-modify/record-update.service.ts#L161-L170) is emitted *after* the `$tx` block closes and is not awaited.
+- **Other listeners share the pattern.** These include collaborator notifications, trash, attachments and action triggers ([event-emitter/listeners](../../../apps/nestjs-backend/src/event-emitter/listeners)).
+- **No outbound webhooks.** This snapshot has no outbound-webhook feature module (no `features/webhook`; only `WEBHOOK_*` rate-limit config in [threshold.config.ts](../../../apps/nestjs-backend/src/configs/threshold.config.ts)). Senior project P3 asks you to build one *with* an outbox.
+
+So the outbox discipline described below is real, but it covers **computed-field recalculation only**, and only on the v2 path (`ComputedUpdateOutbox.enqueueOrMerge` joins the caller's tx via `resolvePostgresDbOrTx`). Event-driven side effects in v1 have no outbox. Whether that matters per listener (UX-only vs audit/compliance) is exactly the judgment call to practise.
 
 ## The transactional outbox, in depth
 

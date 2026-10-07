@@ -28,7 +28,7 @@ Transactions & effects:
 - [ ] Broadcast/publish stays post-commit.
 
 Persistence:
-- [ ] Prisma schema edits go through [template.prisma](../../../packages/db-main-prisma/prisma/template.prisma) + a migration; both Postgres and SQLite considered.
+- [ ] Prisma schema edits go through [template.prisma](../../../packages/db-main-prisma/prisma/template.prisma) + a migration. Data-DB tables (outbox/trash/record history) go through [db-data-prisma](../../../packages/db-data-prisma/prisma/schema.prisma) instead.
 - [ ] New indexes match a real query predicate.
 
 Tests:

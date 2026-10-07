@@ -143,6 +143,13 @@ Interview angle: "design public sharing for a multi-tenant app" — scoped token
 Drill: pick one share endpoint and trace exactly where the view's filter is applied to the query. Note whether record-level data outside the view could leak via aggregations.
 Self-grade — Basic: describe token flow. Solid: locate the clamp. Strong: propose a test that would catch a leak (e.g., hidden-column values in aggregation responses).
 
+*Status 2026-10-06, from a static read that has not been runtime-tested.* The clamp is **per endpoint, not centralized**, and the code has three soft spots:
+1. **Records honor a client projection.** `getViewRecords` computes the visible fields and then uses `projection: query?.projection ?? filteredFields.map(...)` ([share.service.ts L249](../../../apps/nestjs-backend/src/features/share/share.service.ts#L249)). A projection supplied by the caller replaces the clamp, and the share records schema keeps `projection` because it only omits `viewId` ([view-records.ts](../../../packages/openapi/src/share/view-records.ts)).
+2. **The aggregation hidden-check tests the wrong key.** Inside `getViewAggregations` the loop calls `this.preCheckFieldHidden(view, key)`, where `key` is the *statistic function name*, not the `fieldId` ([L166-L171](../../../apps/nestjs-backend/src/features/share/share.service.ts#L166-L171)). The check therefore always passes.
+3. **The community-edition permission layer is a stub.** `RecordPermissionService.wrapView` returns the builder unchanged ([record-permission.service.ts L25-L35](../../../apps/nestjs-backend/src/features/record/record-permission.service.ts#L25-L35)), so no deeper layer re-applies the clamp.
+
+By contrast, group-points (L409-L413) and the link/collaborator paths do call `preCheckFieldHidden` with a real field id. These are strong *possible-leak* leads (risk R7). Confirm each one with an e2e test before calling it a bug.
+
 ---
 
 ## Flow 7: Undo/redo (client-correlated server state)

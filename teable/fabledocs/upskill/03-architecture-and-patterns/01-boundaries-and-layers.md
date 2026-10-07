@@ -18,7 +18,7 @@ Prisma (meta) + knex (data)  owns: storage
 
 Real example of clean layering: [record-open-api.controller.ts L138-L150](../../../apps/nestjs-backend/src/features/record/open-api/record-open-api.controller.ts#L138-L150) contains zero business logic — decorators declare authz, pipes validate, service does the work. Compare with [record-update.service.ts L61-L180](../../../apps/nestjs-backend/src/features/record/record-modify/record-update.service.ts#L61-L180): all orchestration, no HTTP types.
 
-The dialect boundary: [db-provider](../../../apps/nestjs-backend/src/db-provider) isolates Postgres vs SQLite SQL ([db.provider.interface.ts](../../../apps/nestjs-backend/src/db-provider/db.provider.interface.ts) with [postgres.provider.ts](../../../apps/nestjs-backend/src/db-provider/postgres.provider.ts)). Services above it never write dialect-specific SQL. That's what makes the dual-DB support survivable.
+The dialect boundary: [db-provider](../../../apps/nestjs-backend/src/db-provider) isolates dialect-specific SQL behind an interface ([db.provider.interface.ts](../../../apps/nestjs-backend/src/db-provider/db.provider.interface.ts) with [postgres.provider.ts](../../../apps/nestjs-backend/src/db-provider/postgres.provider.ts)). Services above it are meant to call the provider instead of writing raw dialect SQL. *Status 2026-10-06: Postgres is now the only implementation, and [db.provider.ts](../../../apps/nestjs-backend/src/db-provider/db.provider.ts) throws on any other driver. The boundary still pays off, since it keeps DDL/query building in one place, but it no longer serves a second dialect.*
 
 ## The v2 layer law (stricter, written down)
 

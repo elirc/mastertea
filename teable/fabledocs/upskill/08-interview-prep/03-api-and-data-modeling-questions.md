@@ -105,10 +105,10 @@ Drill: explain the rename→URL invalidation ordering.
 
 ## Q10: Migrations without downtime.
 Testing: operational maturity.
-Anchor: outbox evolution migrations ([prisma/postgres/migrations](../../../packages/db-main-prisma/prisma/postgres/migrations)); dual-provider ([template.prisma](../../../packages/db-main-prisma/prisma/template.prisma)).
+Anchor: outbox evolution migrations ([prisma/postgres/migrations](../../../packages/db-main-prisma/prisma/postgres/migrations)); templated meta schema ([template.prisma](../../../packages/db-main-prisma/prisma/template.prisma)) + separate data schema ([db-data-prisma](../../../packages/db-data-prisma/prisma/schema.prisma)).
 Junior: "Run an ALTER."
 Mid adds: expand→backfill→enforce→contract, backward-compatible at each step; Teable added outbox columns/indexes in three incremental migrations, not one rewrite.
-Senior includes: both Postgres and SQLite must pass; *physical* user tables aren't in Prisma migrations, so system-column changes need custom logic; every step reversible.
+Senior includes: meta and data schemas migrate separately (`db-main-prisma` vs `db-data-prisma`, possibly different databases); *physical* user tables aren't in Prisma migrations, so system-column changes need custom logic; every step reversible.
 Follow-up: how do you add a NOT NULL column to a huge table safely?
 Drill: write the four-step plan for a column rename.
 

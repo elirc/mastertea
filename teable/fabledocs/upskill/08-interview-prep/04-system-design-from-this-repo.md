@@ -26,7 +26,7 @@ Resource REST: `/api/table/:tableId/record/:recordId` etc., contracts as schemas
 The central decision: how to store user-defined typed columns.
 - Options: (a) EAV, (b) JSONB blob per row, (c) **dynamic real columns via runtime DDL**.
 - Repo chose (c): meta schema (`TableMeta.dbTableName`, `Field.dbFieldName`, [schema L134-229](../../../packages/db-main-prisma/prisma/postgres/schema.prisma#L134)) + physical tables with system columns `__id`/`__version`.
-- Say the tradeoff out loud: (c) gets real indexes/types/SQL for filter/sort/aggregate (the product's value) at the cost of runtime DDL — locks, rewrites, prepared-statement cache breakage ([Makefile L47](../../../Makefile#L47)). (a) avoids DDL but joins are miserable; (b) is flexible but weakly typed and awkward to aggregate.
+- Say the tradeoff out loud: (c) gets real indexes/types/SQL for filter/sort/aggregate (the product's value) at the cost of runtime DDL — locks, rewrites, prepared-statement cache breakage ([Makefile L46](../../../Makefile#L46)). (a) avoids DDL but joins are miserable; (b) is flexible but weakly typed and awkward to aggregate.
 - Answer levels: Junior proposes JSONB. Mid weighs all three. Senior picks (c) *because* the product is a database and justifies the operational cost, then names the mitigation (size-aware DDL — senior project P5).
 
 Relationships & computed fields: a `Reference` edge table ([schema L376-386](../../../packages/db-main-prisma/prisma/postgres/schema.prisma#L376-L386)) forms a DAG; link fields fan out one change to many records ([calculation/README.md](../../../apps/nestjs-backend/src/features/calculation/README.md)).

@@ -9,7 +9,7 @@ Every page teaches two things at once:
 
 ## What this repo is
 
-Teable (v1.10.0, AGPL-3.0) is an open-source **Airtable alternative**: a no-code spreadsheet-database hybrid on top of real Postgres tables. It is a pnpm/Turbo-style monorepo with two apps — a **NestJS backend** ([apps/nestjs-backend](../../apps/nestjs-backend)) and a **Next.js frontend** ([apps/nextjs-app](../../apps/nextjs-app)) — plus shared packages: Zod API contracts ([packages/openapi](../../packages/openapi)), a React SDK with realtime hooks ([packages/sdk](../../packages/sdk)), core domain logic ([packages/core](../../packages/core)), and Prisma schemas for Postgres and SQLite ([packages/db-main-prisma](../../packages/db-main-prisma)). Realtime collaboration runs on **ShareDB** (operational transformation) with optional Redis pub/sub. Its most distinctive engineering feature: a second-generation core in [packages/v2](../../packages/v2) — a hexagonal/CQRS rewrite being rolled out **behind canary flags** while v1 still serves traffic. You are watching a live strangler-fig migration, which is rare and valuable to study.
+Teable (v1.10.0, AGPL-3.0) is an open-source **Airtable alternative**: a no-code spreadsheet-database hybrid on top of real Postgres tables. It is a pnpm/Turbo-style monorepo with two apps — a **NestJS backend** ([apps/nestjs-backend](../../apps/nestjs-backend)) and a **Next.js frontend** ([apps/nextjs-app](../../apps/nextjs-app)) — plus shared packages: Zod API contracts ([packages/openapi](../../packages/openapi)), a React SDK with realtime hooks ([packages/sdk](../../packages/sdk)), core domain logic ([packages/core](../../packages/core)), and **two Prisma clients**: the metadata schema ([packages/db-main-prisma](../../packages/db-main-prisma)) and a separate data-database client ([packages/db-data-prisma](../../packages/db-data-prisma)) that owns the physical record tables plus the outbox, trash and record-history tables. Both clients point at the same Postgres unless `PRISMA_DATA_DATABASE_URL` differs from the meta URL ([database-url.ts](../../packages/db-data-prisma/src/database-url.ts)). In this snapshot the backend is **Postgres-only**: [db.provider.ts](../../apps/nestjs-backend/src/db-provider/db.provider.ts) throws on any non-`pg` driver, and `prisma/sqlite/` keeps just one legacy migration. Realtime collaboration runs on **ShareDB** (operational transformation) with optional Redis pub/sub. Its most distinctive engineering feature: a second-generation core in [packages/v2](../../packages/v2) — a hexagonal/CQRS rewrite being rolled out **behind canary flags** while v1 still serves traffic. You are watching a live strangler-fig migration, which is rare and valuable to study.
 
 ## Learning tracks
 
@@ -22,7 +22,7 @@ Teable (v1.10.0, AGPL-3.0) is an open-source **Airtable alternative**: a no-code
 | Quality | [05-quality-engineering](05-quality-engineering/README.md) | Testing, debugging, performance, security, observability |
 | Contribution | [06-contribution-practice](06-contribution-practice/README.md) | Junior tickets → mid features → senior projects |
 | Career | [07-career-and-collaboration](07-career-and-collaboration/README.md) | Reviews, PRs, RFCs, maintainer communication |
-| **Interview prep** | [08-interview-prep](08-interview-prep/README.md) | 40–60 question cards, system design, STAR stories, cram plan |
+| **Interview prep** | [08-interview-prep](08-interview-prep/README.md) | 39 question cards (15 + 12 + 12), a system-design walkthrough with 5 variations, 7 timed debug/review rounds, 10 STAR stories, cram plan |
 | Reference | [09-reference](09-reference/verification-log.md) | Commands, risks, rubrics, verification log |
 
 ## Recommended paths
@@ -35,7 +35,7 @@ Teable (v1.10.0, AGPL-3.0) is an open-source **Airtable alternative**: a no-code
 
 ## Conventions
 
-- **Anchors**: `[file.ts](../../path/file.ts#L10-L20)` — relative links with line ranges, verified against the working tree at authoring time (2026-07-11). Line numbers drift as the repo evolves; the [verification log](09-reference/verification-log.md) records what was checked and when.
+- **Anchors**: `[file.ts](../../path/file.ts#L10-L20)` — relative links with line ranges, verified against the working tree at authoring time (2026-07-11). Line numbers drift as the repo evolves; the [verification log](09-reference/verification-log.md) records what was checked and when. *Status 2026-10-06: about 240 line anchors were re-checked against the snapshot commit; nearly all still hold. The fixes are listed in the verification log.*
 - **Fake code**: every snippet not from this repo begins with `// Illustrative fake code: not from this repo`. Everything else is real.
 - **Verified vs inferred commands**: commands marked __verified__ were run during authoring; __inferred__ were read from manifests/CI but not executed. This curriculum was authored without running the app (no `pnpm install` was performed), so treat all run commands as __inferred__ unless noted.
 - **Drills grade themselves**: each drill has Basic/Solid/Strong criteria. Grade honestly; the gap between Basic and Strong is the junior→senior gap.
